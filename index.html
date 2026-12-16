@@ -8,6 +8,7 @@
     :root {
       --primary: #2c5e4f;
       --primary-hover: #1e4237;
+      --secondary: #3b7a67;
       --bg: #f4f6f5;
       --card: #ffffff;
       --text: #333333;
@@ -68,6 +69,29 @@
     }
     button:hover { background-color: var(--primary-hover); }
     button:disabled { background-color: #9ca3af; cursor: not-allowed; }
+    
+    /* 編輯者功能選擇按鈕群組 */
+    .choice-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .choice-btn {
+      padding: 24px 16px;
+      font-size: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .choice-btn.search-mode {
+      background-color: #3b7a67;
+    }
+    .choice-btn.search-mode:hover {
+      background-color: #2c5e4f;
+    }
+
     .status-box { text-align: center; padding: 40px 20px; }
     .status-icon { font-size: 48px; margin-bottom: 16px; }
     .back-btn {
@@ -121,6 +145,23 @@
       <input type="email" id="user-email" placeholder="example@gmail.com" required>
     </div>
     <button id="login-btn" onclick="verifyEmail()">驗證身分</button>
+  </div>
+
+  <!-- 1.5 編輯者功能選擇畫面 -->
+  <div id="choice-view" class="container status-box hidden">
+    <h2>歡迎回來，編輯者</h2>
+    <p style="color:#666;">請選擇您要執行的項目：</p>
+    <div class="choice-buttons">
+      <button type="button" class="choice-btn search-mode" onclick="goToSearch()">
+        <span style="font-size: 28px;">🔍</span>
+        <span>搜尋館藏</span>
+      </button>
+      <button type="button" class="choice-btn" onclick="goToEditor()">
+        <span style="font-size: 28px;">📝</span>
+        <span>編輯館藏</span>
+      </button>
+    </div>
+    <button class="back-btn" onclick="resetToLogin()">切換帳號</button>
   </div>
 
   <!-- 2. 編輯者畫面 -->
@@ -212,15 +253,14 @@
   </div>
 
   <script>
-    // ★★★ 請將下方網址替換為你的 Google Apps Script 網頁應用程式網址 ★★★
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyMmstr3HP2jd30zeS6cc9hGmu0_cVw-e-XndobGL7dewqO4aYLyaBnJQXhH4b4hk32/exec";
 
     let photoBase64Data = "";
     let photoFileName = "";
 
-    // 切換畫面函式
+    // 切換畫面函式（已加入 choice-view）
     function showView(viewId) {
-      ["login-view", "editor-view", "viewer-view", "denied-view"].forEach(id => {
+      ["login-view", "choice-view", "editor-view", "viewer-view", "denied-view"].forEach(id => {
         document.getElementById(id).classList.add("hidden");
       });
       document.getElementById(viewId).classList.remove("hidden");
@@ -252,9 +292,8 @@
         const result = await response.json();
 
         if (result.role === "編輯者") {
-          showView("editor-view");
-          setDefaultDateTime();
-          fetchNextSerial(); // 進入頁面自動抓取初始選項的推薦流水號
+          // 編輯者先進入功能選擇畫面
+          showView("choice-view");
         } else if (result.role === "檢視者") {
           showView("viewer-view");
         } else {
@@ -267,6 +306,18 @@
         btn.disabled = false;
         btn.innerText = "驗證身分";
       }
+    }
+
+    // 編輯者選擇「搜尋館藏」 -> 導向檢視者頁面
+    function goToSearch() {
+      showView("viewer-view");
+    }
+
+    // 編輯者選擇「編輯館藏」 -> 導向上傳資料頁面並初始化時間與流水號
+    function goToEditor() {
+      showView("editor-view");
+      setDefaultDateTime();
+      fetchNextSerial();
     }
 
     // 預設填入當前日期時間（使用者仍可自由修改）

@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>花女館藏登錄系統</title>
+  <style>
+    :root {
+      --primary: #2c5e4f;
+      --primary-hover: #1e4237;
+      --bg: #f4f6f5;
+      --card: #ffffff;
+      --text: #333333;
+      --border: #d1d5db;
+    }
+    * { box-sizing: border-box; font-family: "Microsoft JhengHei", sans-serif; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .container {
+      background: var(--card);
+      width: 100%;
+      max-width: 600px;
+      padding: 32px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    }
+    h1, h2 { color: var(--primary); margin-top: 0; text-align: center; }
+    .hidden { display: none !important; }
+    .form-group { margin-bottom: 18px; }
+    label { display: block; font-weight: bold; margin-bottom: 6px; }
+    input[type="text"], input[type="email"], input[type="datetime-local"], select, input[type="file"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 16px;
+    }
+    .serial-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 2fr;
+      gap: 10px;
+    }
+    .hint-text {
+      font-size: 13px;
+      color: #d97706;
+      margin-top: 4px;
+      font-weight: bold;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      background-color: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover { background-color: var(--primary-hover); }
+    button:disabled { background-color: #9ca3af; cursor: not-allowed; }
+    .status-box { text-align: center; padding: 40px 20px; }
+    .status-icon { font-size: 48px; margin-bottom: 16px; }
+    .back-btn {
+      margin-top: 20px;
+      background-color: #6b7280;
+      width: auto;
+      padding: 10px 24px;
+    }
+    #preview-img {
+      max-width: 100%;
+      max-height: 200px;
+      margin-top: 10px;
+      border-radius: 6px;
+      display: none;
+    }
+    /* 確認視窗樣式 */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+    .modal-box {
+      background: white;
+      padding: 24px;
+      border-radius: 10px;
+      max-width: 400px;
+      width: 90%;
+      text-align: center;
+    }
+    .modal-buttons {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .btn-cancel { background-color: #6b7280; }
+    .btn-cancel:hover { background-color: #4b5563; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. 信箱驗證畫面 -->
+  <div id="login-view" class="container">
+    <h1>花女館藏管理系統</h1>
+    <p style="text-align:center; color:#666;">請輸入經過後台驗證的電子信箱以繼續</p>
+    <div class="form-group">
+      <label for="user-email">電子信箱 (Email)</label>
+      <input type="email" id="user-email" placeholder="example@gmail.com" required>
+    </div>
+    <button id="login-btn" onclick="verifyEmail()">驗證身分</button>
+  </div>
+
+  <!-- 2. 編輯者畫面 -->
+  <div id="editor-view" class="container hidden">
+    <h2>花女館藏資料登錄</h2>
+    <form id="collection-form" onsubmit="openConfirmModal(event)">
+      
+      <!-- 1. 上傳照片 -->
+      <div class="form-group">
+        <label for="photo-file">1. 上傳照片 *</label>
+        <input type="file" id="photo-file" accept="image/*" required onchange="previewPhoto(event)">
+        <img id="preview-img" alt="照片預覽">
+      </div>
+
+      <!-- 2. 藏品名稱 -->
+      <div class="form-group">
+        <label for="name-zh">2. 藏品名稱（中文） *</label>
+        <input type="text" id="name-zh" placeholder="請輸入中文名稱" required>
+      </div>
+      <div class="form-group">
+        <label for="name-en">藏品名稱（英文） *</label>
+        <input type="text" id="name-en" placeholder="請輸入英文名稱" required>
+      </div>
+
+      <!-- 3. 藏品流水號 -->
+      <div class="form-group">
+        <label>3. 藏品流水號 *</label>
+        <div class="serial-row">
+          <select id="opt1" onchange="fetchNextSerial()">
+            <option value="Mo">Mo</option>
+            <option value="F">F</option>
+            <option value="Mi">Mi</option>
+            <option value="R">R</option>
+          </select>
+          <select id="opt2" onchange="fetchNextSerial()">
+            <option value="Pc">Pc</option>
+            <option value="Pa">Pa</option>
+            <option value="Me">Me</option>
+            <option value="Ce">Ce</option>
+            <option value="un">un</option>
+          </select>
+          <input type="text" id="serial-num" pattern="[0-9]+" title="請輸入純數字" placeholder="輸入純數字流水號" required>
+        </div>
+        <div class="hint-text" id="serial-hint">下一個推薦使用的流水號為：讀取中...</div>
+      </div>
+
+      <!-- 4. 編輯者 -->
+      <div class="form-group">
+        <label for="editor-name">4. 編輯者 *</label>
+        <input type="text" id="editor-name" placeholder="請填寫您的姓名" required>
+      </div>
+
+      <!-- 5. 編輯時間 -->
+      <div class="form-group">
+        <label for="edit-time">5. 編輯時間 *</label>
+        <input type="datetime-local" id="edit-time" required>
+      </div>
+
+      <button type="submit" id="submit-btn">送出資料</button>
+    </form>
+  </div>
+
+  <!-- 3. 檢視者畫面 -->
+  <div id="viewer-view" class="container status-box hidden">
+    <div class="status-icon">🚧</div>
+    <h2>尚在編輯中</h2>
+    <p>系統目前正在進行館藏資料建置與整理，開放瀏覽後將另行通知。</p>
+    <button class="back-btn" onclick="resetToLogin()">返回首頁</button>
+  </div>
+
+  <!-- 4. 無權限畫面 -->
+  <div id="denied-view" class="container status-box hidden">
+    <div class="status-icon">⛔</div>
+    <h2>你沒有權限</h2>
+    <p>此信箱尚未獲得授權，請聯繫管理員開通權限後再試。</p>
+    <button class="back-btn" onclick="resetToLogin()">返回首頁</button>
+  </div>
+
+  <!-- 確認送出視窗 -->
+  <div id="confirm-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <h3>確認是否送出？</h3>
+      <p>送出後資料將直接匯入「花女館藏」試算表中。</p>
+      <div class="modal-buttons">
+        <button class="btn-cancel" onclick="closeConfirmModal()">否，返回編輯</button>
+        <button id="final-submit-btn" onclick="submitFormData()">是，確認送出</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ★★★ 請將下方網址替換為你的 Google Apps Script 網頁應用程式網址 ★★★
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbyMmstr3HP2jd30zeS6cc9hGmu0_cVw-e-XndobGL7dewqO4aYLyaBnJQXhH4b4hk32/exec";
+
+    let photoBase64Data = "";
+    let photoFileName = "";
+
+    // 切換畫面函式
+    function showView(viewId) {
+      ["login-view", "editor-view", "viewer-view", "denied-view"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+      });
+      document.getElementById(viewId).classList.remove("hidden");
+    }
+
+    // 返回登入頁
+    function resetToLogin() {
+      document.getElementById("user-email").value = "";
+      showView("login-view");
+    }
+
+    // 1. 驗證信箱權限
+    async function verifyEmail() {
+      const email = document.getElementById("user-email").value.trim();
+      if (!email) {
+        alert("請輸入電子信箱！");
+        return;
+      }
+
+      const btn = document.getElementById("login-btn");
+      btn.disabled = true;
+      btn.innerText = "驗證中...";
+
+      try {
+        const response = await fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "checkAuth", email: email })
+        });
+        const result = await response.json();
+
+        if (result.role === "編輯者") {
+          showView("editor-view");
+          setDefaultDateTime();
+          fetchNextSerial(); // 進入頁面自動抓取初始選項的推薦流水號
+        } else if (result.role === "檢視者") {
+          showView("viewer-view");
+        } else {
+          showView("denied-view");
+        }
+      } catch (error) {
+        alert("連線驗證失敗，請檢查網路或後端設定。");
+        console.error(error);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "驗證身分";
+      }
+    }
+
+    // 預設填入當前日期時間（使用者仍可自由修改）
+    function setDefaultDateTime() {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      document.getElementById("edit-time").value = now.toISOString().slice(0, 16);
+    }
+
+    // 圖片預覽與轉 Base64
+    function previewPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      photoFileName = file.name;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        photoBase64Data = e.target.result;
+        const img = document.getElementById("preview-img");
+        img.src = photoBase64Data;
+        img.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // 3. 連動試算表取得下一個推薦流水號
+    async function fetchNextSerial() {
+      const opt1 = document.getElementById("opt1").value;
+      const opt2 = document.getElementById("opt2").value;
+      const hintEl = document.getElementById("serial-hint");
+      
+      hintEl.innerText = "下一個推薦使用的流水號為：計算中...";
+
+      try {
+        const response = await fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "getNextSerial",
+            opt1: opt1,
+            opt2: opt2
+          })
+        });
+        const result = await response.json();
+        if (result.status === "success") {
+          hintEl.innerText = `下一個推薦使用的流水號為：${result.nextSerial}`;
+        } else {
+          hintEl.innerText = "下一個推薦使用的流水號為：無法取得";
+        }
+      } catch (error) {
+        hintEl.innerText = "下一個推薦使用的流水號為：連線錯誤";
+      }
+    }
+
+    // 開啟確認送出視窗（保留表單內所有輸入資訊）
+    function openConfirmModal(event) {
+      event.preventDefault();
+      document.getElementById("confirm-modal").classList.remove("hidden");
+    }
+
+    // 點擊「否」關閉視窗，回到編輯畫面且資料完整保留
+    function closeConfirmModal() {
+      document.getElementById("confirm-modal").classList.add("hidden");
+    }
+
+    // 點擊「是」正式寫入試算表
+    async function submitFormData() {
+      const finalBtn = document.getElementById("final-submit-btn");
+      finalBtn.disabled = true;
+      finalBtn.innerText = "匯入中...";
+
+      const payload = {
+        action: "submitData",
+        photoBase64: photoBase64Data,
+        photoName: photoFileName,
+        nameZh: document.getElementById("name-zh").value.trim(),
+        nameEn: document.getElementById("name-en").value.trim(),
+        opt1: document.getElementById("opt1").value,
+        opt2: document.getElementById("opt2").value,
+        serialNum: document.getElementById("serial-num").value.trim(),
+        editorName: document.getElementById("editor-name").value.trim(),
+        editTime: document.getElementById("edit-time").value.replace("T", " ")
+      };
+
+      try {
+        const response = await fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+
+        if (result.status === "success") {
+          alert("✅ " + result.message);
+          closeConfirmModal();
+          // 清空表單準備下一筆輸入，並更新推薦流水號
+          document.getElementById("collection-form").reset();
+          document.getElementById("preview-img").style.display = "none";
+          photoBase64Data = "";
+          photoFileName = "";
+          setDefaultDateTime();
+          fetchNextSerial();
+        } else {
+          alert("匯入失敗：" + result.message);
+          closeConfirmModal();
+        }
+      } catch (error) {
+        alert("傳送發生錯誤，請稍後再試。");
+        closeConfirmModal();
+      } finally {
+        finalBtn.disabled = false;
+        finalBtn.innerText = "是，確認送出";
+      }
+    }
+  </script>
+</body>
+</html>

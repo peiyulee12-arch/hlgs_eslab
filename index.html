@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>花女地科館藏登錄系統</title>
+  <title>花女地科館藏登錄與查詢系統</title>
   <style>
     :root {
       --primary: #2c5e4f;
@@ -22,16 +22,21 @@
       padding: 20px;
       display: flex;
       justify-content: center;
-      align-items: center;
+      align-items: flex-start;
       min-height: 100vh;
     }
     .container {
       background: var(--card);
       width: 100%;
       max-width: 600px;
+      margin-top: 20px;
       padding: 32px;
       border-radius: 12px;
       box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    }
+    /* 搜尋頁面放寬容器以利閱讀卡片 */
+    .container.wide {
+      max-width: 900px;
     }
     h1, h2 { color: var(--primary); margin-top: 0; text-align: center; }
     .hidden { display: none !important; }
@@ -85,13 +90,122 @@
       align-items: center;
       gap: 8px;
     }
-    .choice-btn.search-mode {
-      background-color: #3b7a67;
+    .choice-btn.search-mode { background-color: var(--secondary); }
+    .choice-btn.search-mode:hover { background-color: var(--primary); }
+
+    /* 搜尋列樣式 */
+    .search-bar {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 10px;
+      margin-bottom: 16px;
+      background: #f9fafb;
+      padding: 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
     }
-    .choice-btn.search-mode:hover {
-      background-color: #2c5e4f;
+    @media (max-width: 680px) {
+      .search-bar { grid-template-columns: 1fr; }
+    }
+    .reset-filter-btn {
+      background-color: #6b7280;
+      width: auto;
+      padding: 10px 16px;
+      white-space: nowrap;
+    }
+    .result-stats {
+      font-size: 14px;
+      color: #4b5563;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
 
+    /* 館藏結果網格與卡片 */
+    .collection-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .item-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: box-shadow 0.2s;
+    }
+    .item-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    .serial-badge {
+      display: inline-block;
+      background-color: #e6f0ed;
+      color: var(--primary);
+      font-weight: bold;
+      font-size: 13px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+    .item-title-zh {
+      font-size: 18px;
+      font-weight: bold;
+      color: #111827;
+      margin: 4px 0;
+    }
+    .item-title-en {
+      font-size: 14px;
+      color: #4b5563;
+      font-style: italic;
+      margin-bottom: 12px;
+    }
+    .item-meta {
+      font-size: 12px;
+      color: #6b7280;
+      border-top: 1px solid #f3f4f6;
+      padding-top: 8px;
+      margin-top: 8px;
+    }
+    .photo-link-btn {
+      display: inline-block;
+      text-align: center;
+      width: 100%;
+      padding: 8px;
+      margin-top: 10px;
+      background-color: var(--secondary);
+      color: white;
+      text-decoration: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    .photo-link-btn:hover { background-color: var(--primary); }
+    .no-photo-tag {
+      display: block;
+      text-align: center;
+      padding: 8px;
+      margin-top: 10px;
+      background-color: #f3f4f6;
+      color: #9ca3af;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    .top-nav {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .small-nav-btn {
+      width: auto;
+      padding: 8px 16px;
+      font-size: 14px;
+      background-color: #6b7280;
+    }
     .status-box { text-align: center; padding: 40px 20px; }
     .status-icon { font-size: 48px; margin-bottom: 16px; }
     .back-btn {
@@ -166,6 +280,10 @@
 
   <!-- 2. 編輯者畫面 -->
   <div id="editor-view" class="container hidden">
+    <div class="top-nav">
+      <button type="button" class="small-nav-btn" onclick="showView('choice-view')">← 返回功能選擇</button>
+      <button type="button" class="small-nav-btn" onclick="resetToLogin()">登出</button>
+    </div>
     <h2>花女地科館藏資料登錄</h2>
     <form id="collection-form" onsubmit="openConfirmModal(event)">
       
@@ -224,12 +342,43 @@
     </form>
   </div>
 
-  <!-- 3. 檢視者畫面 -->
-  <div id="viewer-view" class="container status-box hidden">
-    <div class="status-icon">🚧</div>
-    <h2>尚在編輯中</h2>
-    <p>系統目前正在進行館藏資料建置與整理，開放瀏覽後將另行通知。</p>
-    <button class="back-btn" onclick="resetToLogin()">返回首頁</button>
+  <!-- 3. 檢視者／館藏搜尋畫面 -->
+  <div id="viewer-view" class="container wide hidden">
+    <div class="top-nav">
+      <button id="back-to-choice-btn" type="button" class="small-nav-btn hidden" onclick="showView('choice-view')">← 返回功能選擇</button>
+      <button type="button" class="small-nav-btn" style="margin-left:auto;" onclick="resetToLogin()">切換帳號</button>
+    </div>
+
+    <h2>🔍 花女地科館藏查詢系統</h2>
+
+    <!-- 關鍵字與分類搜尋列 -->
+    <div class="search-bar">
+      <input type="text" id="search-keyword" placeholder="輸入關鍵字（中英文名稱、流水號、編輯者）..." oninput="filterCollections()">
+      <select id="filter-opt1" onchange="filterCollections()">
+        <option value="">全部類別1</option>
+        <option value="Mo">Mo</option>
+        <option value="F">F</option>
+        <option value="Mi">Mi</option>
+        <option value="R">R</option>
+      </select>
+      <select id="filter-opt2" onchange="filterCollections()">
+        <option value="">全部類別2</option>
+        <option value="Pc">Pc</option>
+        <option value="Pa">Pa</option>
+        <option value="Me">Me</option>
+        <option value="Ce">Ce</option>
+        <option value="un">un</option>
+      </select>
+      <button type="button" class="reset-filter-btn" onclick="clearFilters()">清除條件</button>
+    </div>
+
+    <div class="result-stats">
+      <span id="result-count">正在載入館藏資料...</span>
+      <button type="button" class="small-nav-btn" style="background-color: var(--primary);" onclick="loadCollections()">↻ 重新整理資料</button>
+    </div>
+
+    <!-- 搜尋結果列表 -->
+    <div id="collection-list" class="collection-grid"></div>
   </div>
 
   <!-- 4. 無權限畫面 -->
@@ -255,10 +404,12 @@
   <script>
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyMmstr3HP2jd30zeS6cc9hGmu0_cVw-e-XndobGL7dewqO4aYLyaBnJQXhH4b4hk32/exec";
 
+    let currentUserRole = "";
+    let allCollections = [];
     let photoBase64Data = "";
     let photoFileName = "";
 
-    // 切換畫面函式（已加入 choice-view）
+    // 切換畫面函式
     function showView(viewId) {
       ["login-view", "choice-view", "editor-view", "viewer-view", "denied-view"].forEach(id => {
         document.getElementById(id).classList.add("hidden");
@@ -268,6 +419,7 @@
 
     // 返回登入頁
     function resetToLogin() {
+      currentUserRole = "";
       document.getElementById("user-email").value = "";
       showView("login-view");
     }
@@ -290,12 +442,12 @@
           body: JSON.stringify({ action: "checkAuth", email: email })
         });
         const result = await response.json();
+        currentUserRole = result.role;
 
         if (result.role === "編輯者") {
-          // 編輯者先進入功能選擇畫面
           showView("choice-view");
         } else if (result.role === "檢視者") {
-          showView("viewer-view");
+          goToSearch();
         } else {
           showView("denied-view");
         }
@@ -308,19 +460,127 @@
       }
     }
 
-    // 編輯者選擇「搜尋館藏」 -> 導向檢視者頁面
+    // 進入搜尋館藏頁面
     function goToSearch() {
       showView("viewer-view");
+      // 若為編輯者進入搜尋頁，顯示「返回功能選擇」按鈕；純檢視者則隱藏
+      const backChoiceBtn = document.getElementById("back-to-choice-btn");
+      if (currentUserRole === "編輯者") {
+        backChoiceBtn.classList.remove("hidden");
+      } else {
+        backChoiceBtn.classList.add("hidden");
+      }
+      loadCollections();
     }
 
-    // 編輯者選擇「編輯館藏」 -> 導向上傳資料頁面並初始化時間與流水號
+    // 進入編輯館藏頁面
     function goToEditor() {
       showView("editor-view");
       setDefaultDateTime();
       fetchNextSerial();
     }
 
-    // 預設填入當前日期時間（使用者仍可自由修改）
+    // 從試算表載入所有館藏資料
+    async function loadCollections() {
+      const countEl = document.getElementById("result-count");
+      const listEl = document.getElementById("collection-list");
+      countEl.innerText = "正在從試算表載入館藏資料...";
+      listEl.innerHTML = "";
+
+      try {
+        const response = await fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "getCollections" })
+        });
+        const result = await response.json();
+
+        if (result.status === "success") {
+          allCollections = result.items || [];
+          filterCollections();
+        } else {
+          countEl.innerText = "載入失敗：" + result.message;
+        }
+      } catch (error) {
+        countEl.innerText = "無法連線至資料庫，請確認後端已更新並重新部署。";
+        console.error(error);
+      }
+    }
+
+    // 關鍵字與類別即時過濾
+    function filterCollections() {
+      const keyword = document.getElementById("search-keyword").value.trim().toLowerCase();
+      const opt1 = document.getElementById("filter-opt1").value;
+      const opt2 = document.getElementById("filter-opt2").value;
+
+      const filtered = allCollections.filter(item => {
+        const matchOpt1 = !opt1 || item.opt1 === opt1;
+        const matchOpt2 = !opt2 || item.opt2 === opt2;
+        const matchKeyword = !keyword ||
+          item.fullSerial.toLowerCase().includes(keyword) ||
+          item.nameZh.toLowerCase().includes(keyword) ||
+          item.nameEn.toLowerCase().includes(keyword) ||
+          item.editorName.toLowerCase().includes(keyword);
+
+        return matchOpt1 && matchOpt2 && matchKeyword;
+      });
+
+      renderCollections(filtered);
+    }
+
+    // 清除搜尋條件
+    function clearFilters() {
+      document.getElementById("search-keyword").value = "";
+      document.getElementById("filter-opt1").value = "";
+      document.getElementById("filter-opt2").value = "";
+      filterCollections();
+    }
+
+    // 渲染館藏卡片
+    function renderCollections(items) {
+      const countEl = document.getElementById("result-count");
+      const listEl = document.getElementById("collection-list");
+      countEl.innerText = `共找到 ${items.length} 筆藏品資料（總館藏 ${allCollections.length} 筆）`;
+
+      if (items.length === 0) {
+        listEl.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: #6b7280;">找不到符合條件的館藏資料，請嘗試其他關鍵字。</div>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map(item => {
+        const hasPhoto = item.photoUrl && item.photoUrl.startsWith("http");
+        const photoAction = hasPhoto
+          ? `<a href="${item.photoUrl}" target="_blank" rel="noopener noreferrer" class="photo-link-btn">🖼️ 查看館藏照片</a>`
+          : `<span class="no-photo-tag">尚未上傳照片</span>`;
+
+        return `
+          <div class="item-card">
+            <div>
+              <span class="serial-badge">${escapeHtml(item.fullSerial)}</span>
+              <div class="item-title-zh">${escapeHtml(item.nameZh || "未命名")}</div>
+              <div class="item-title-en">${escapeHtml(item.nameEn || "-")}</div>
+            </div>
+            <div>
+              ${photoAction}
+              <div class="item-meta">
+                <div>編輯者：${escapeHtml(item.editorName || "-")}</div>
+                <div>登錄時間：${escapeHtml(item.editTime || "-")}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 防止 XSS 特殊字元轉義
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // 預設填入當前日期時間
     function setDefaultDateTime() {
       const now = new Date();
       now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
@@ -371,13 +631,13 @@
       }
     }
 
-    // 開啟確認送出視窗（保留表單內所有輸入資訊）
+    // 開啟確認送出視窗
     function openConfirmModal(event) {
       event.preventDefault();
       document.getElementById("confirm-modal").classList.remove("hidden");
     }
 
-    // 點擊「否」關閉視窗，回到編輯畫面且資料完整保留
+    // 點擊「否」關閉視窗
     function closeConfirmModal() {
       document.getElementById("confirm-modal").classList.add("hidden");
     }
@@ -411,7 +671,6 @@
         if (result.status === "success") {
           alert("✅ " + result.message);
           closeConfirmModal();
-          // 清空表單準備下一筆輸入，並更新推薦流水號
           document.getElementById("collection-form").reset();
           document.getElementById("preview-img").style.display = "none";
           photoBase64Data = "";
